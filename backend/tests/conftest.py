@@ -1,11 +1,13 @@
 """Pytest configuration and fixtures"""
+
 import os
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
-from app.database import Base, get_db
+from app.database import engine_url, get_db
 from app.main import app
 from app.services.cache import get_cache
 
@@ -13,11 +15,10 @@ from app.services.cache import get_cache
 # In Docker: DATABASE_URL uses postgres:5432
 # In local: DATABASE_URL uses localhost:5432
 TEST_DATABASE_URL = os.getenv(
-    "DATABASE_URL",
-    "postgresql://histlink_user:histlink_dev_password@localhost:5432/histlink"
+    "DATABASE_URL", "postgresql://histlink_user:histlink_dev_password@localhost:5432/histlink"
 )
 
-engine = create_engine(TEST_DATABASE_URL)
+engine = create_engine(engine_url(TEST_DATABASE_URL))
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 
@@ -32,10 +33,7 @@ def is_db_available() -> bool:
 
 
 # DB依存テストのskipマーカー。DB未起動環境ではDB不要テストのみ実行される。
-requires_db = pytest.mark.skipif(
-    not is_db_available(),
-    reason="Database not available"
-)
+requires_db = pytest.mark.skipif(not is_db_available(), reason="Database not available")
 
 
 @pytest.fixture(scope="session", autouse=True)

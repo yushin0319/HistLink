@@ -4,29 +4,32 @@ Property-based testing using Hypothesis for real game logic.
 generate_route() と generate_distractors() の出力特性を検証する。
 これらはキャッシュ（DBデータ）に依存するため、DB未起動時はスキップされる。
 """
+
 import pytest
-from sqlalchemy import create_engine, text
-from hypothesis import given, settings, assume
+from hypothesis import assume, given, settings
 from hypothesis import strategies as st
+from sqlalchemy import create_engine, text
 
-from app.services.route_generator import generate_route
-from app.services.distractor_generator import generate_distractors
+from app.database import engine_url
 from app.services.cache import get_cache
-
+from app.services.distractor_generator import generate_distractors
+from app.services.route_generator import generate_route
 
 # --------------------------------------------------------------------------- #
 # DB availability check (conftest.py の requires_db と同等のローカル定義)
 # --------------------------------------------------------------------------- #
 
+
 def _is_db_available() -> bool:
     """DB接続チェック"""
     import os
+
     db_url = os.getenv(
         "DATABASE_URL",
         "postgresql://histlink_user:histlink_dev_password@localhost:5432/histlink",
     )
     try:
-        eng = create_engine(db_url)
+        eng = create_engine(engine_url(db_url))
         with eng.connect() as conn:
             conn.execute(text("SELECT 1"))
         return True
@@ -46,6 +49,7 @@ requires_db = pytest.mark.skipif(
 # generate_route() のプロパティテスト
 # --------------------------------------------------------------------------- #
 
+
 @requires_db
 class TestGenerateRouteProperties:
     """generate_route() の出力特性をプロパティベースで検証する"""
@@ -64,9 +68,7 @@ class TestGenerateRouteProperties:
             max_same_start_retries=20,
         )
         assume(len(route) >= 2)
-        assert len(route) == len(set(route)), (
-            f"Duplicate term IDs in route: {route}"
-        )
+        assert len(route) == len(set(route)), f"Duplicate term IDs in route: {route}"
 
     @given(
         target_length=st.integers(min_value=5, max_value=15),
@@ -82,9 +84,7 @@ class TestGenerateRouteProperties:
             max_start_retries=10,
             max_same_start_retries=20,
         )
-        assert len(route) <= requested, (
-            f"Route length {len(route)} exceeds requested {requested}"
-        )
+        assert len(route) <= requested, f"Route length {len(route)} exceeds requested {requested}"
 
     @given(
         target_length=st.integers(min_value=5, max_value=15),
@@ -123,14 +123,13 @@ class TestGenerateRouteProperties:
         )
         assume(len(route) >= 1)
         for term_id in route:
-            assert cache.get_term(term_id) is not None, (
-                f"term_id {term_id} not found in cache"
-            )
+            assert cache.get_term(term_id) is not None, f"term_id {term_id} not found in cache"
 
 
 # --------------------------------------------------------------------------- #
 # generate_distractors() のプロパティテスト
 # --------------------------------------------------------------------------- #
+
 
 @requires_db
 class TestGenerateDistractorsProperties:
@@ -184,9 +183,7 @@ class TestGenerateDistractorsProperties:
             difficulty=difficulty,
             count=3,
         )
-        assert correct_id not in result, (
-            f"Correct ID {correct_id} found in distractors {result}"
-        )
+        assert correct_id not in result, f"Correct ID {correct_id} found in distractors {result}"
 
     @given(
         difficulty=st.sampled_from(["easy", "normal", "hard"]),
@@ -208,9 +205,7 @@ class TestGenerateDistractorsProperties:
             count=3,
         )
         for d in result:
-            assert d not in visited, (
-                f"Visited term {d} found in distractors {result}"
-            )
+            assert d not in visited, f"Visited term {d} found in distractors {result}"
 
     @given(
         difficulty=st.sampled_from(["easy", "normal", "hard"]),
@@ -230,9 +225,7 @@ class TestGenerateDistractorsProperties:
             difficulty=difficulty,
             count=3,
         )
-        assert len(result) == len(set(result)), (
-            f"Duplicate IDs in distractors: {result}"
-        )
+        assert len(result) == len(set(result)), f"Duplicate IDs in distractors: {result}"
 
     @given(
         difficulty=st.sampled_from(["easy", "normal", "hard"]),
@@ -254,6 +247,4 @@ class TestGenerateDistractorsProperties:
             count=3,
         )
         for d in result:
-            assert cache.get_term(d) is not None, (
-                f"distractor term_id {d} not found in cache"
-            )
+            assert cache.get_term(d) is not None, f"distractor term_id {d} not found in cache"
